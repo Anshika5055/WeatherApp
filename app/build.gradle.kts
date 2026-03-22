@@ -59,6 +59,6 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
     implementation("com.squareup.retrofit2:converter-gson:${retrofitVersion}")
     implementation("androidx.compose.runtime:runtime-livedata")
-    implementation("io.coil-kt.coil3:coil-compose:3.4.0")
+    implementation("io.coil-kt:coil-compose:2.6.0")
 
 }

@@ -31,9 +31,26 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.weatherapp.api.NetworkResponse
 import com.example.weatherapp.api.WeatherModel
+import androidx.compose.material3.Card
 
+/** WeatherAPI returns icons like "//cdn.weatherapi.com/weather/64x64/day/113.png" (no scheme). */
+private fun weatherConditionIconUrl(iconPath: String): String {
+    val raw = iconPath.trim()
+    if (raw.isEmpty()) return ""
+    val sized = raw.replace("64x64", "128x128")
+    return when {
+        sized.startsWith("http://", ignoreCase = true) ||
+            sized.startsWith("https://", ignoreCase = true) -> sized
+        sized.startsWith("//") -> "https:$sized"
+        else -> "https://$sized"
+    }
+}
 @Composable
 fun WeatherPage(viewModel: WeatherViewModel) {
     var city by remember { mutableStateOf("") }
@@ -92,18 +109,17 @@ fun WeatherPage(viewModel: WeatherViewModel) {
             is NetworkResponse.Success<*> -> {
                 val data = result.data as? WeatherModel
                 if (data != null) {
+                    // WeatherDetails must be invoked here — defining it alone does nothing
+                    WeatherDetails(data = data)
                     Text(
-                        text = data.location.name,
-                        style = MaterialTheme.typography.headlineMedium
+                        text = data.location.region,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "${data.location.region}, ${data.location.country}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "${data.current.temp_c.toInt()}°C  (${data.current.condition.text})",
-                        style = MaterialTheme.typography.titleLarge
+                        text = data.current.condition.text,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center
                     )
                     Text(
                         text = "Feels like ${data.current.feelslike_c.toInt()}°C · Humidity ${data.current.humidity}% · Wind ${data.current.wind_kph} km/h",
@@ -125,6 +141,11 @@ fun WeatherPage(viewModel: WeatherViewModel) {
 
 @Composable
 fun WeatherDetails(data: WeatherModel) {
+    val context = LocalContext.current
+    val iconUrl = remember(data.current.condition.icon) {
+        weatherConditionIconUrl(data.current.condition.icon)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -157,5 +178,60 @@ fun WeatherDetails(data: WeatherModel) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+        if (iconUrl.isNotEmpty()) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(iconUrl)
+                    .crossfade(true)
+                    // Avoid rare emulator / GPU decode issues with hardware bitmaps
+                    .allowHardware(false)
+                    .build(),
+                contentDescription = data.current.condition.text,
+                modifier = Modifier.size(160.dp),
+                contentScale = ContentScale.Fit,
+            )
+
+        }
+        Text(
+            text =data.current.condition.text,
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+            color =Color.Gray
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Card{
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            )
+            {
+          Row(modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceAround
+              ){
+            WeatherKeyVal("Humidity",data.current.humidity.toString())
+              WeatherKeyVal("Wind Speed",data.current.wind_kph.toString())
+
+          }
+                Row(modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ){
+                    WeatherKeyVal("UV Index", data.current.uv.toString())
+                    WeatherKeyVal("Rain", "${data.current.precip_mm} mm")
+                    WeatherKeyVal("Pressure", "${data.current.pressure_mb} mb")
+                    WeatherKeyVal("Visibility", "${data.current.vis_km} km")
+
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WeatherKeyVal(key: String,value:String) {
+    Column(
+        modifier = Modifier.padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ){
+        Text(text =value , fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(text=key, fontWeight = FontWeight.SemiBold,color = Color.Gray)
     }
 }
